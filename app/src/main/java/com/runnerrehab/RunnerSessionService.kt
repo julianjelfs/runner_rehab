@@ -37,6 +37,8 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
     private var remainingMillis = 0L
     private var segmentEndElapsedRealtime = 0L
     private var isPaused = false
+    private var sessionStartRealtime = 0L
+    private var sessionAccumulatedMillis = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -85,6 +87,8 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
 
     private fun startWorkout() {
         isPaused = false
+        sessionStartRealtime = SystemClock.elapsedRealtime()
+        sessionAccumulatedMillis = 0L
         startForeground(NOTIFICATION_ID, buildNotification())
         startCountdown(toRun = true)
     }
@@ -140,6 +144,7 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
+        sessionAccumulatedMillis += SystemClock.elapsedRealtime() - sessionStartRealtime
         remainingMillis = (segmentEndElapsedRealtime - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
         isPaused = true
         timerJob?.cancel()
@@ -152,6 +157,7 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
         }
 
         isPaused = false
+        sessionStartRealtime = SystemClock.elapsedRealtime()
         startForeground(NOTIFICATION_ID, buildNotification())
         startTicker {
             when (segment) {
@@ -169,6 +175,8 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
         segment = SessionSegment.IDLE
         remainingMillis = 0L
         isPaused = false
+        sessionStartRealtime = 0L
+        sessionAccumulatedMillis = 0L
         publishState()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -176,10 +184,16 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
 
     private fun publishState() {
         val schedule = ScheduleInput(runSeconds = runSeconds, walkSeconds = walkSeconds)
+        val elapsedMillis = if (isPaused) {
+            sessionAccumulatedMillis
+        } else {
+            sessionAccumulatedMillis + (SystemClock.elapsedRealtime() - sessionStartRealtime)
+        }
         SessionStore.publishSession(
             schedule = schedule,
             segment = segment,
             remainingMillis = remainingMillis,
+            elapsedMillis = elapsedMillis,
             isRunning = segment != SessionSegment.IDLE,
             isPaused = isPaused,
         )
@@ -239,7 +253,7 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
             .setContentTitle(getString(R.string.app_name))
             .setContentText(contentText)
             .setContentIntent(openAppIntent)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOnlyAlertOnce(true)
@@ -262,8 +276,8 @@ class RunnerSessionService : Service(), TextToSpeech.OnInitListener {
             "Runner rehab session",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Lock-screen controls for active rehab interval session"
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            description = "Controls for active rehab interval session"
+            lockscreenVisibility = Notification.VISIBILITY_SECRET
         }
 
         manager.createNotificationChannel(channel)

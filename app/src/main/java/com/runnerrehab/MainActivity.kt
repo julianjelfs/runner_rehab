@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,8 +52,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    RunnerRehabScreen()
+                Scaffold { innerPadding ->
+                    RunnerRehabScreen(Modifier.padding(innerPadding))
                 }
             }
         }
@@ -58,7 +61,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RunnerRehabScreen() {
+private fun RunnerRehabScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val uiState by SessionStore.uiState.collectAsStateWithLifecycle()
 
@@ -73,25 +76,28 @@ private fun RunnerRehabScreen() {
         }
     }
 
+    if (uiState.isRunning) {
+        RunningScreen(uiState, modifier)
+    } else {
+        IdleScreen(uiState, modifier)
+    }
+}
+
+@Composable
+private fun IdleScreen(uiState: SessionUiState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text = "Runner rehab", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "Use minute and second dropdowns for each interval. App remembers last values and should keep pause/stop controls visible from notification while phone is locked.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Schedule", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(12.dp))
-
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 DurationSelector(
                     label = "Run",
                     totalSeconds = uiState.schedule.runSeconds,
@@ -100,6 +106,8 @@ private fun RunnerRehabScreen() {
                     },
                 )
 
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider()
                 Spacer(modifier = Modifier.height(16.dp))
 
                 DurationSelector(
@@ -110,10 +118,10 @@ private fun RunnerRehabScreen() {
                     },
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "Range: 00:01 to 59:59 per interval.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -121,22 +129,67 @@ private fun RunnerRehabScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Current session", style = MaterialTheme.typography.titleMedium)
+        Button(
+            onClick = {
+                val schedule = uiState.schedule
+                SessionStore.saveSchedule(context, schedule)
+                RunnerSessionService.start(context, schedule.runSeconds, schedule.walkSeconds)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp),
+        ) {
+            Text("Start", style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable
+private fun RunningScreen(uiState: SessionUiState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .padding(32.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "${formatMmSs(uiState.schedule.runSeconds)} run / ${formatMmSs(uiState.schedule.walkSeconds)} walk",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Elapsed: ${formatElapsed(uiState.elapsedMillis)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = segmentLabel(uiState.segment),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = if (uiState.isRunning) segmentLabel(uiState.segment) else "Ready",
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = when {
-                        !uiState.isRunning -> "Next session: ${formatMmSs(uiState.schedule.runSeconds)} run / ${formatMmSs(uiState.schedule.walkSeconds)} walk"
-                        uiState.isPaused -> "Paused at ${formatRemaining(uiState.remainingMillis)}"
-                        else -> "${formatRemaining(uiState.remainingMillis)} remaining"
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = if (uiState.isPaused)
+                        "Paused · ${formatRemaining(uiState.remainingMillis)}"
+                    else
+                        formatRemaining(uiState.remainingMillis),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -147,18 +200,7 @@ private fun RunnerRehabScreen() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Button(
-                onClick = {
-                    val schedule = uiState.schedule
-                    SessionStore.saveSchedule(context, schedule)
-                    RunnerSessionService.start(context, schedule.runSeconds, schedule.walkSeconds)
-                },
-                enabled = !uiState.isRunning,
-            ) {
-                Text("Start")
-            }
-
-            Button(
+            FilledTonalButton(
                 onClick = {
                     if (uiState.isPaused) {
                         RunnerSessionService.resume(context)
@@ -166,20 +208,28 @@ private fun RunnerRehabScreen() {
                         RunnerSessionService.pause(context)
                     }
                 },
-                enabled = uiState.isRunning,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(72.dp),
             ) {
-                Text(if (uiState.isPaused) "Resume" else "Pause")
+                Text(
+                    text = if (uiState.isPaused) "Resume" else "Pause",
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = { RunnerSessionService.stop(context) },
-            enabled = uiState.isRunning,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Stop")
+            Button(
+                onClick = { RunnerSessionService.stop(context) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(72.dp),
+            ) {
+                Text("Stop", style = MaterialTheme.typography.titleLarge)
+            }
         }
     }
 }
@@ -193,8 +243,8 @@ private fun DurationSelector(
     val minutes = (totalSeconds / 60).coerceIn(0, 59)
     val seconds = (totalSeconds % 60).coerceIn(0, 59)
 
-    Column {
-        Text(text = label, style = MaterialTheme.typography.titleMedium)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = label, style = MaterialTheme.typography.headlineSmall)
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(

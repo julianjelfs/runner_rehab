@@ -23,6 +23,7 @@ data class SessionUiState(
     val schedule: ScheduleInput = ScheduleInput(),
     val segment: SessionSegment = SessionSegment.IDLE,
     val remainingMillis: Long = 0L,
+    val elapsedMillis: Long = 0L,
     val isRunning: Boolean = false,
     val isPaused: Boolean = false,
 )
@@ -72,6 +73,7 @@ object SessionStore {
         schedule: ScheduleInput,
         segment: SessionSegment,
         remainingMillis: Long,
+        elapsedMillis: Long,
         isRunning: Boolean,
         isPaused: Boolean,
     ) {
@@ -80,6 +82,7 @@ object SessionStore {
                 schedule = schedule,
                 segment = segment,
                 remainingMillis = remainingMillis.coerceAtLeast(0L),
+                elapsedMillis = elapsedMillis.coerceAtLeast(0L),
                 isRunning = isRunning,
                 isPaused = isPaused,
             )

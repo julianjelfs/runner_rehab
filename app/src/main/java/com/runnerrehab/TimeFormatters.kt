@@ -21,6 +21,11 @@ fun parseMmSs(input: String): Int? {
     return (minutes * 60) + seconds
 }
 
+fun formatElapsed(elapsedMillis: Long): String {
+    val totalSeconds = (elapsedMillis / 1000).toInt().coerceAtLeast(0)
+    return formatMmSs(totalSeconds)
+}
+
 fun formatRemaining(remainingMillis: Long): String {
     val totalSeconds = ceil(remainingMillis / 1000.0).toInt().coerceAtLeast(0)
     return formatMmSs(totalSeconds)
