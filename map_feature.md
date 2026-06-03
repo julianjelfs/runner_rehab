@@ -1,0 +1,14 @@
+- Allow access to stored maps.
+- Allow import of gpx maps.
+- A map _must_ be given a name on import.
+- Allow a map to be deleted.
+- Allow a map to be renamed.
+- Allow a map to be selected.
+- We always have 0 or 1 selected maps.
+- When the interval timer is running allow be to show the selected map.
+- When showing the selected map, the map view should be fullscreen with the gpx route visible.
+- When showing the selected map I should still see a small summary of the interval timer status.
+- When showing the selected map I should be able to minimise and go back to the summary of the running timer.
+- I should be able to see my current position on the map.
+- The maps should automatically be zoomed to a sensible level for running directions scale.
+- Use google maps if possible.
